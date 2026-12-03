@@ -299,8 +299,8 @@ class Network {
 			auto_reconnect: true,
 
 			// Exponential backoff maxes out at 300 seconds after 9 reconnects,
-			// it will keep trying for well over an hour (plus the timeouts)
-			auto_reconnect_max_retries: 30,
+			// and keeps trying at that interval for as long as it takes
+			auto_reconnect_max_retries: Infinity,
 
 			// TODO: this type should be set after setIrcFrameworkOptions
 		}) as NetworkWithIrcFramework["irc"];

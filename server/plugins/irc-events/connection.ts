@@ -80,11 +80,38 @@ export default <IrcEventHandler>function (irc, network) {
 		sendStatus();
 	});
 
+	// irc-framework emits "close" both when asked to disconnect (/disconnect,
+	// /quit, removing the user) and when it gives up reconnecting by itself.
+	// Only the latter is retried, at a fixed interval and without limit, so a
+	// network never stays disconnected unless someone asked for it.
+	let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+	irc.on("connecting", function () {
+		// Any new attempt, ours or a manual /connect, supersedes a pending retry
+		clearTimeout(reconnectTimer);
+		reconnectTimer = undefined;
+	});
+
 	irc.on("close", function () {
+		const gaveUp = !network.userDisconnected && !irc.connection.requested_disconnect;
+
+		if (gaveUp) {
+			reconnectTimer = setTimeout(function () {
+				reconnectTimer = undefined;
+
+				// A /quit or /disconnect during the wait asks irc-framework to stay down
+				if (!network.userDisconnected && !irc.connection.requested_disconnect) {
+					irc.connect();
+				}
+			}, 5000);
+		}
+
 		network.getLobby().pushMessage(
 			client,
 			new Msg({
-				text: "Disconnected from the network, and will not reconnect. Use /connect to reconnect again.",
+				text: gaveUp
+					? "Disconnected from the network, reconnecting in 5 seconds."
+					: "Disconnected from the network, and will not reconnect. Use /connect to reconnect again.",
 			}),
 			true
 		);
